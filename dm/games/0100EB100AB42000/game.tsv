@@ -37,3 +37,10 @@ sys_resource	0x0
 # ---- Shader split ----
 shader_groups	/gamedata/=gamedata /filesizetables/=filesizetables
 shader_note	FINAL FANTASY XII THE ZODIAC AGE shaders (provisional profile)
+
+# ---- Graphics ----
+# PEANUTS: measured on a frame capture of the 0.1.9 build (Turnip 27.0.0, Adreno 740; igawa6#920): the game draws its 3D scene into a 960x540 viewport inside its 1536x864 targets, and the 3D looks soft.
+# Its two GPU timestamp reports span 0.00 ms while every report of a submission gets one time (the default). With this key they span 37 ms, the same passes draw into the full 1536x864 viewport (534 draws) and the frame rate stays 30 fps.
+# Open: the game's code that reads the reports is not decompiled, so that it sizes the viewport from them is inferred from this on/off pair of captures (one frame, one place), not read in its code.
+gpu_timestamps	segment
+
