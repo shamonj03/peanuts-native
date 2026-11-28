@@ -144,7 +144,7 @@ Peanuts Native 0.1.10 includes 153 games. The Companion column shows whether a g
 | Pokémon Brilliant Diamond | `0100000011D90000` | 1.3.0 | Yes |  |
 | Pokémon Legends: Arceus | `01001F5010DFA000` | 1.1.1 | Yes |  |
 | Pokémon Legends: Z-A | `0100F43008C44000` | 2.0.2 | Yes |  |
-| Pokémon Mystery Dungeon: Rescue Team DX | `01003D200BAA2000` | 1.0.0 | Yes | <a href="https://github.com/shamonj03"><img src="https://img.shields.io/badge/shamonj03-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="shamonj03"></a> |
+| Pokémon Mystery Dungeon: Rescue Team DX | `01003D200BAA2000` | 1.0.0, 1.0.2 | Yes | <a href="https://github.com/shamonj03"><img src="https://img.shields.io/badge/shamonj03-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="shamonj03"></a> |
 | Pokémon Scarlet | `0100A3D008C5C000` | 4.0.0 | No |  |
 | Pokémon Shield | `01008DB008C2C000` | 1.3.2 | Yes |  |
 | Pokémon Shining Pearl | `010018E011D92000` | 1.3.0 | Yes |  |
