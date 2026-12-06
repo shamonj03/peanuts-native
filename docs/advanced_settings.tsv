@@ -180,6 +180,7 @@ DM_NUP_FD	developer	Diagnostics			text			both
 DM_NVN_ALLOCPROF	internal	Diagnostics			text			both						Mac or iOS only
 DM_NVN_API	developer	Graphics			text			both						
 DM_NVN_BARRIER	developer	Graphics			text			both						
+DM_NVN_BEGINSTATE	developer	Diagnostics	NVN recording state	BeginRecording re-entries are logged and you need their call sites	toggle	Off=0;On=1	off: up to 8 BeginRecording re-entries per caller, 64 lines in all, log the command buffer, its recording state, the bytes recorded so far and the caller	both						
 DM_NVN_BF_WANT	developer	Diagnostics			text			both						
 DM_NVN_BLIT_ORDER	developer	Diagnostics			text			both						
 DM_NVN_CAPTURE	internal	Diagnostics			text			both						Mac or iOS only

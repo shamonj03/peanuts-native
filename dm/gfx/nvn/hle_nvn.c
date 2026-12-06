@@ -1370,12 +1370,59 @@ static uint8_t *cmd_alloc_keep(cmd_t *o, uint32_t size, uint32_t keep) {
     return p;
 }
 static uint8_t *cmd_alloc(cmd_t *o, uint32_t size) { return cmd_alloc_keep(o, size, OP_RESERVE); }
+// Diagnostic DM_NVN_BEGINSTATE=1: the re-entry call sites seen, keyed by the raw return address. The cap is per caller, not a global first 8: FFXII (0100EB100AB42000)
+// re-enters from boot, so boot eats a global first-8 budget before the frame loop starts, and the four cases to score are frame-phase lines one device run has to
+// answer together: the recording state at a re-entry on a rendering frame, the same on a frame that records no clear, the surplus-2 begin/end rows, and whether the
+// boot re-entries share the call site of the steady-state one. 8 lines per caller; the whole diagnostic stops at 64 printed lines, so a game that re-enters from
+// many call sites cannot flood the log
+typedef struct { uint64_t ra; uint32_t n; } beginstate_t;   // ra: the caller's return address; n: lines printed for it
+static beginstate_t g_beginstate[64];
+static int g_nbeginstate, g_beginstate_total;   // distinct callers seen, lines printed
+static pthread_mutex_t g_beginstate_mu = PTHREAD_MUTEX_INITIALIZER;
+static atomic_ullong g_rec_drop, g_rec_empty;   // BeginRecording re-entries on an open recording with commands (dropped) / without (empty), for the periodic line
 // A recording starts with its first command, as in NVN: no BEGIN record, so an empty recording takes only its END. Games size command memory by GetCommandMemoryUsed
 // (nvn_obj.h draw_rec): Breath of the Wild sums one scratch recording per mesh and per shape and render pass into each model's prerecorded commands, and with an
 // 8-byte BEGIN on each of several hundred recordings a model came out a 4 KB page over its resource size table entry
 NVN(nvnCommandBufferBeginRecording, void, NVNcommandBuffer *c) {
     cmd_t *o = CB(c);
-    if (o->recording) LOG("[RED] BeginRecording re-entered");
+    if (o->recording) {
+        // FFXII (0100EB100AB42000) opens a third recording per frame and never ends it: measured 2026-11-29 (projects
+        // redline-beginrecording, H2/H3/H5/H6) one call site, one reused buffer, a command recorded every time, and
+        // that surplus recording is never submitted. The assignment below drops it, which is the game's own pattern,
+        // and no frame loses a submitted recording. A [RED] per call (13,060 in a 12,993-frame run) buried other
+        // signals (devkit postmortem 2026-11-27-ffxii-blur-dark-diagnosis-process), so the first re-entry of a run
+        // prints once with its context and the rest only count, on the periodic frame line
+        atomic_fetch_add(o->recording == 1 ? &g_rec_drop : &g_rec_empty, 1);   // state 1 had commands, which the assignment below drops; state 2 is an empty open recording
+        static atomic_int once;
+        if (!atomic_exchange(&once, 1)) {
+            uint64_t ra = (uint64_t)__builtin_return_address(0); module_t *m = module_of((void *)ra);
+            LOG("[nvn] BeginRecording re-entered on a buffer with an open recording: the open recording is dropped (the run's first; the running total rides the periodic frame line), cmd %p recording %u bytes recorded %ld, caller %s+%#llx raw %#llx",
+                (void *)c, o->recording, (o->begin && o->cur) ? (long)(o->cur - o->begin) : -1L,
+                m ? m->name : "?", m ? (unsigned long long)(ra - (uint64_t)m->base) : (unsigned long long)ra, (unsigned long long)ra);
+        }
+    }
+    { static int beginstate = -1; if (beginstate < 0) beginstate = getenv("DM_NVN_BEGINSTATE") != NULL;
+      if (beginstate && o->recording) {
+          uint64_t ra = (uint64_t)__builtin_return_address(0);
+          pthread_mutex_lock(&g_beginstate_mu);   // the counters only; the off path above stays one cached static load, no lock
+          int i = 0, n = 0, callers = g_nbeginstate;
+          while (i < g_nbeginstate && g_beginstate[i].ra != ra) i++;
+          if (g_beginstate_total < 64) {
+              if (i == g_nbeginstate && g_nbeginstate < (int)(sizeof g_beginstate / sizeof *g_beginstate)) { g_beginstate[g_nbeginstate++] = (beginstate_t){ ra, 0 }; callers = g_nbeginstate; }
+              if (i < g_nbeginstate && g_beginstate[i].n < 8) n = ++g_beginstate[i].n;   // #n is per caller; a new caller's first line is its #1
+              if (n) g_beginstate_total++;
+          }
+          pthread_mutex_unlock(&g_beginstate_mu);
+          if (n) {
+              // The thunk tail-jumps with br, so the return address is the game's call site; the raw address rides along next to module+offset because the pack's NVN
+              // imports carry no symbols: the address, not a name, is what the offline tools resolve
+              module_t *m = module_of((void *)ra);
+              LOG("[nvn] BeginRecording re-entered #%d cmd %p recording %u bytes recorded %ld, caller %s+%#llx raw %#llx, caller %d of %d", n, (void *)c,
+                  o->recording, (o->begin && o->cur) ? (long)(o->cur - o->begin) : -1L,   // -1: cur/begin not set, subtracting null would not say so
+                  m ? m->name : "?", m ? (unsigned long long)(ra - (uint64_t)m->base) : (unsigned long long)ra, (unsigned long long)ra,
+                  i + 1, callers);   // this caller's number among the callers seen: a reader can tell a per-caller #n from a global count
+          } }
+    }
     o->recording = 2;   // 2: recording, no command yet (cmd_alloc sets begin)
 }
 NVN(nvnCommandBufferEndRecording, NVNcommandHandle, NVNcommandBuffer *c) {
@@ -2134,6 +2181,10 @@ static void tsummary(uint64_t frame) {
       if (k) { qsort(v, k, sizeof *v, dcmp); LOG("[nvn] on-screen up to frame %llu: %u frames, dropped %u (discarded %u), p99 %.2f ms; footprint %.0f MiB; brightness %.2f; thermal %d", frame, k + discard, drop, discard, v[(k * 99) / 100 < k ? (k * 99) / 100 : k - 1], fp, br, dm_thermal_now()); }
       vka_panel_line(frame, g_pres_iv, n, g_pace_nominal, g_pace_tick);   // PEANUTS: the panel's period, the pacer's source, on-screen intervals in refreshes
       g_presn = 0; }
+    { static uint64_t pd, pe, pf; uint64_t d = atomic_load(&g_rec_drop), e = atomic_load(&g_rec_empty);   // the BeginRecording re-entries of the de-red: the running totals, and the rate of this window
+      if (pf && frame > pf && (d > pd || e > pe)) LOG("[nvn] recording re-entries up to frame %llu: %llu dropped an open recording with commands (%.1f per frame), %llu found it empty", frame,
+          (unsigned long long)d, (double)(d - pd) / (double)(frame - pf), (unsigned long long)e);
+      pd = d; pe = e; pf = frame; }
     power_line(frame);
     { static uint64_t prev[6], pf; uint64_t v[6]; mtl_vbuf_stats(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5]);
       if (pf && frame > pf) { double nf = (double)(frame - pf);
