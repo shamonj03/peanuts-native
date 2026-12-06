@@ -2796,3 +2796,20 @@ Left as they were: the hunks the check also flags that were unmarked before 0.1.
 `dm/games/0100A6301214E000/game.tsv`, `dm/games/game.py`, `hle_nvn.c` `nvnWindowGetPresentInterval`, `vka_tex.c` (one line), `dm/host/dm.h`,
 `hle_fpslock.c` `limit_raw`, `loader.c` (two lines), `dm/host/tests/t_android_smap.c`, `dm/tools/docs_patches.py`, and the tests `test_android_soc.py`,
 `test_fpslocker_plan.py`, `test_game_profile.py`, `test_option_patch.py`, `test_vka_tex_registration.py`.
+
+### Bring-up of FINAL FANTASY II (Pixel Remaster) (2026-11-26)
+
+The profile folder `dm/games/01006B7014156000/` is new: `scripts/build_ipa_from_nsp.py` with `dm/games/profile_guess.py`
+wrote `game.tsv` from the game's survey and `shader_split.py` wrote the seven tables beside it (1,733 programs from the
+v131072 update, `shaders: 1733 (compute 56, geometry 1, pixel 840, vertex 836)`, no `[RED]`). The eight tables were
+installed byte for byte as the tools wrote them, and `check-profiles.sh` passes with the profile in place (186 titles
+checked, exit 0). Nothing has been playtested, so the profile stays marked provisional; the display version is unknown
+(the dump ships no control data), so no version number is recorded for it.
+
+| File | Hunks | Change | Marker |
+|---|---|---|---|
+| `dm/games/01006B7014156000/game.tsv`, `dm/games/01006B7014156000/README.md` | new files | FINAL FANTASY II (Pixel Remaster) `01006B7014156000`, build `v131072` (display version unknown): the generated provisional profile and its notes | `<!-- PEANUTS: new profile, provisional -->` on the README's first line; `game.tsv` is the generated file, unchanged, with no marker |
+
+The seven generated tables (`bf_want.tsv`, `pso_manifest.tsv`, `pso_pairs.tsv`, `shader_facts.tsv`, `shader_map.tsv`,
+`shader_map.tsv.conflicts.tsv`, `shader_pairs.tsv`) are allow-listed in `peanuts/upstream-unmarked.txt`: they are data
+tables read row by row and stay byte-identical to what `shader_split.py` wrote.
