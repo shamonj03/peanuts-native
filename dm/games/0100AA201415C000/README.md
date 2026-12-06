@@ -25,15 +25,17 @@ The display version is the base game's: 1.0.0, `v0`. Only the base game is packe
 
 ## Memory
 
-The keys are the survey's, as generated. The heap check that would correct them runs on a Mac and did not run here (this profile was made on Linux).
+The keys below are the generated survey's, changed by hand in `game.tsv` to the layout of [FINAL FANTASY](../01000EA014150000/README.md#memory) before the first long session. Not yet checked by a run on this game.
 
-| Setting | Value |
-|---|---|
-| `mem_reserve` | `0x140000000` |
-| `mem_alias` | `0x118000000` |
-| `mem_stack` | `0x10000000` |
-| `app_pool` | `0xCD500000` |
-| `sys_resource` | `0x1000000` (read from the NPDM: 16 MB of system resource) |
+| Setting | Value | Survey value |
+|---|---|---|
+| `mem_reserve` | `0x440000000` | `0x140000000` |
+| `mem_alias` | `0x400000000` | `0x118000000` |
+| `mem_stack` | `0x28000000` | `0x10000000` |
+| `app_pool` | `0xCD500000` | same |
+| `sys_resource` | `0x1000000` (read from the NPDM: 16 MB of system resource) | same |
+
+With the survey values, FINAL FANTASY and FINAL FANTASY II crashed at area loads within 5 minutes: the game's allocator was given NULL for a block when the 4.375 GB alias region ran out, and wrote a block header at NULL + block size - 0x20. With the alias region raised, FINAL FANTASY then aborted in `nn::os::detail::StackGuardManager::MapAtRandomAddress`, when a new 8 MB thread stack found no room in the 256 MB stack region. This game's 1.0.0 `main` has the same allocator function at `main+0x7fb0dc` (one site; 1984 of 2048 bytes identical to FINAL FANTASY 1.2.0's around its crash pc), and its `sdk` module is byte-identical to FINAL FANTASY's, so the same two limits apply. The layout rule is `mem_reserve = 0x10000000 + mem_alias + mem_stack + 0x8000000`.
 
 ## Found on this game
 
